@@ -15,7 +15,7 @@ This mod was made with Claude Sonnet 5.5.
 <img width="384" height="205" alt="Misc" src="https://github.com/user-attachments/assets/ff239187-6e0f-49ef-83cd-36c594c506e1" />
 
 - Allows for custom sound packs to be used over the default Minecraft sounds.
-- Backports lava sound functionality from Minecraft 1.2.1
+- Backports lava sound functionality from Minecraft 1.2.1 (Lava volume set to 0 by default).
 - Allows discs to play a random track from a list.
 ## Usage
 All volume settings are configurable in-game, in the Options->Sounds menu. Lava volume is set to 0 by default, as b1.7.3 does not originally have that functionality. All values are stored in the customsounds-volume.config.
