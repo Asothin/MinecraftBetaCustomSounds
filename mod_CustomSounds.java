@@ -158,6 +158,56 @@ public class mod_CustomSounds extends BaseMod {
         return new File(Minecraft.b(), "mods" + File.separator + FOLDER);
     }
 
+    // ------------------------------------------------------------------ general settings (top of the volume config)
+
+    /** true = the Options screen gets a "Sounds..." button. */
+    static volatile boolean addOptionsButton = true;
+    /** true = openGuiKey opens the Sounds screen while playing. */
+    static volatile boolean enableKeybind = false;
+    /** The key as written in the config (an LWJGL key name such as "u", "F8"). */
+    static volatile String openGuiKey = "u";
+
+    private static final String NL = "\r\n";
+    private static final String GENERAL_HEADING = "# ==================== General ====================" + NL + NL;
+
+    private static String addBlock() {
+        return "# Adds the \"Sounds...\" button to the Options screen (right after \"Controls...\")." + NL
+             + "#     true  = show the button (default)" + NL
+             + "#     false = leave the Options screen as it is" + NL
+             + "addOptionsButton=" + addOptionsButton + NL + NL;
+    }
+
+    private static String enableBlock() {
+        return "# Lets you open the Sounds screen with a key while you are playing. When it is opened this way," + NL
+             + "# \"Done\" goes straight back to the game instead of to the Options screen." + NL
+             + "#     true  = the key below opens the Sounds screen" + NL
+             + "#     false = no key (default)" + NL
+             + "enableKeybind=" + enableKeybind + NL + NL;
+    }
+
+    private static String keyBlock() {
+        return "# The key for the setting above: a letter or a key name such as u, k, F8, SEMICOLON (default: u)." + NL
+             + "openGuiKey=" + openGuiKey + NL + NL;
+    }
+
+    static String generalSettingsText() {
+        return GENERAL_HEADING + addBlock() + enableBlock() + keyBlock();
+    }
+
+    private static Boolean parseBool(String v) {
+        v = v.trim().toLowerCase(Locale.ENGLISH);
+        if (v.equals("true") || v.equals("yes") || v.equals("on") || v.equals("1")) return Boolean.TRUE;
+        if (v.equals("false") || v.equals("no") || v.equals("off") || v.equals("0")) return Boolean.FALSE;
+        return null;
+    }
+
+    private static String unquote(String v) {
+        v = v.trim();
+        if (v.length() >= 2 && (v.charAt(0) == '\'' || v.charAt(0) == '"') && v.charAt(v.length() - 1) == v.charAt(0))
+            v = v.substring(1, v.length() - 1).trim();
+        return v;
+    }
+
     /** Writes the current volumes to customsounds-volume.config (called by the menu). */
     static void saveVolumes() {
         try {
@@ -258,6 +308,7 @@ public class mod_CustomSounds extends BaseMod {
         sb.append("# The menu edits this file: it is rewritten whenever you let go of a slider, so comments").append(nl);
         sb.append("# you add yourself are not kept. Music volume is not here: use the normal Music slider.").append(nl);
         sb.append(nl);
+        sb.append(generalSettingsText());
         for (int i = 0; i < CAT_NAMES.length; i++) {
             for (int k = 0; k < SECTION_AT.length; k++) {
                 if (SECTION_AT[k] == i) {
@@ -294,6 +345,8 @@ public class mod_CustomSounds extends BaseMod {
             catch (IOException e) { log.log(Level.WARNING, "[CustomSounds] could not write default volume config", e); }
         }
         int[] v = defaultVolumes();
+        addOptionsButton = true; enableKeybind = false; openGuiKey = "u"; keyCode = Integer.MIN_VALUE;
+        boolean foundAdd = false, foundEnable = false, foundKey = false;
         Map<String, Integer> index = new HashMap<String, Integer>();
         for (int i = 0; i < CAT_NAMES.length; i++) index.put(normCategory(CAT_NAMES[i]), Integer.valueOf(i));
         index.put("step/break", Integer.valueOf(C_STEP));          // the caption used in the menu
@@ -308,9 +361,23 @@ public class mod_CustomSounds extends BaseMod {
                 if (hash >= 0) line = line.substring(0, hash);
                 line = line.trim();
                 if (line.length() == 0) continue;
-                int eq = line.lastIndexOf('=');
+                int eq = line.indexOf('=');
                 if (eq < 0) { log.warning("[CustomSounds] " + VOLUME_CONFIG_NAME + " line " + lineNo + ": expected Name=Volume"); continue; }
                 String key = normCategory(line.substring(0, eq));
+                if (key.equals("addoptionsbutton") || key.equals("enablekeybind")) {
+                    Boolean b = parseBool(unquote(line.substring(eq + 1)));
+                    boolean isAdd = key.equals("addoptionsbutton");
+                    if (isAdd) foundAdd = true; else foundEnable = true;
+                    if (b == null) log.warning("[CustomSounds] " + VOLUME_CONFIG_NAME + " line " + lineNo + ": '" + line.substring(eq + 1).trim() + "' is not true or false, using " + (isAdd ? "true" : "false"));
+                    else if (isAdd) addOptionsButton = b.booleanValue(); else enableKeybind = b.booleanValue();
+                    continue;
+                }
+                if (key.equals("openguikey")) {
+                    foundKey = true;
+                    String k = unquote(line.substring(eq + 1));
+                    if (k.length() > 0) openGuiKey = k;
+                    continue;
+                }
                 if (key.equals("music")) continue;                   // removed: the normal Music slider does this
                 Integer cat = index.get(key);
                 if (cat == null) { log.warning("[CustomSounds] " + VOLUME_CONFIG_NAME + " line " + lineNo + ": unknown category '" + line.substring(0, eq).trim() + "'"); continue; }
@@ -330,6 +397,20 @@ public class mod_CustomSounds extends BaseMod {
             log.log(Level.WARNING, "[CustomSounds] could not read " + cfg, e);
         } finally {
             closeQuietly(r);
+        }
+        if (!(foundAdd && foundEnable && foundKey)) {
+            // An older config: put the general settings (with their defaults) at the top, keep everything else.
+            try {
+                StringBuilder missing = new StringBuilder(GENERAL_HEADING);
+                if (!foundAdd) missing.append(addBlock());
+                if (!foundEnable) missing.append(enableBlock());
+                if (!foundKey) missing.append(keyBlock());
+                String old = readString(cfg);
+                writeString(cfg, missing + old);
+                log.info("[CustomSounds] added the new general settings to " + VOLUME_CONFIG_NAME);
+            } catch (Throwable t) {
+                log.log(Level.WARNING, "[CustomSounds] could not add the general settings to " + VOLUME_CONFIG_NAME, t);
+            }
         }
         return v;
     }
@@ -428,7 +509,7 @@ public class mod_CustomSounds extends BaseMod {
     public boolean OnTickInGUI(Minecraft mc, da gui) {
         // Add the Sounds... button to the Options screen that is open, in place (the screen itself is not
         // replaced, so anything other mods add to it, e.g. a FOV slider, stays).
-        if (!disabled && ready && !uiFailed && !wrapFailed && gui instanceof co) {
+        if (!disabled && ready && !uiFailed && !wrapFailed && addOptionsButton && gui instanceof co) {
             try {
                 addSoundsButton(gui);
             } catch (Throwable t) {
@@ -464,6 +545,7 @@ public class mod_CustomSounds extends BaseMod {
                 }
             }
 
+            handleKeybind(mc);
             lava.tick(mc, mineSet);
             if (mc.B instanceof Wrap) ((Wrap) mc.B).syncDiscVolume();
 
@@ -583,6 +665,45 @@ public class mod_CustomSounds extends BaseMod {
         if (!announced && plan.keyCount() > 0) {
             announced = true;
             log().info("[CustomSounds] sound pools patched (" + plan.keyCount() + " sound name(s) overridden)");
+        }
+    }
+
+    // ------------------------------------------------------------------ key binding
+
+    private static volatile int keyCode = Integer.MIN_VALUE;   // MIN_VALUE = not resolved yet, 0 = unusable
+    private boolean keyWasDown;
+    private boolean keyFailed;
+
+    /** LWJGL key number for openGuiKey (falls back to U when the name is not a key). */
+    static int resolveKey() throws Exception {
+        int code = keyCode;
+        if (code != Integer.MIN_VALUE) return code;
+        Class<?> kb = Class.forName("org.lwjgl.input.Keyboard");
+        java.lang.reflect.Method index = kb.getMethod("getKeyIndex", String.class);
+        String name = openGuiKey.trim();
+        code = ((Integer) index.invoke(null, name.toUpperCase(Locale.ENGLISH))).intValue();
+        if (code == 0) {
+            log().warning("[CustomSounds] openGuiKey '" + name + "' is not a key name, using U");
+            code = ((Integer) index.invoke(null, "U")).intValue();
+        }
+        keyCode = code;
+        return code;
+    }
+
+    /** Opens the Sounds screen when the key is pressed during the game (not while another screen is open). */
+    private void handleKeybind(Minecraft mc) {
+        if (!enableKeybind || keyFailed || uiFailed) { keyWasDown = false; return; }
+        try {
+            int code = resolveKey();
+            boolean down = ((Boolean) Class.forName("org.lwjgl.input.Keyboard").getMethod("isKeyDown", int.class)
+                    .invoke(null, Integer.valueOf(code))).booleanValue();
+            if (down && !keyWasDown && mc.f != null && mc.r == null) {
+                mc.a(new SoundsScreen(null, PAGE_MAIN));     // no parent: "Done" resumes the game
+            }
+            keyWasDown = down;
+        } catch (Throwable t) {
+            keyFailed = true;
+            log().log(Level.WARNING, "[CustomSounds] the key binding does not work", t);
         }
     }
 
