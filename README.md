@@ -35,7 +35,7 @@ The ExamplePack.zip contains the entire folder structure used by the mod. Each f
 ### Removing the Sounds button & key binding
 The 'Sounds' button can be turned off from the 'Options' screen in the customsounds-volume.config by setting 'addOptionsButton' to 'false'. To allow access to the 'Sounds' screen while that is the case you can set 'enableKeybind' to 'true', and specify which key should be used to open the menu (default: u). The keybind is disabled by default to avoid conflicts with other mods.
 ## How it works?
-When the game first starts and whenever you press the 'Reload sounds' button, the mod will store sounds in .minecraft\mods\customsounds\.cache\ folder. For certain sounds like music, if the sound is already playing a second folder within the .cache folder is made, until the file can be safely removed later. The mod will attempt to clear any unused files in the .cache folder on the next start or sound reload. For most files this happens immediately when you reload sounds.
+When the game first starts and whenever you press the 'Reload sounds' button, the mod will store sounds in .minecraft\mods\customsounds\\.cache\ folder. For certain sounds like music, if the sound is already playing a second folder within the .cache folder is made, until the file can be safely removed later. The mod will attempt to clear any unused files in the .cache folder on the next start or sound reload. For most files this happens immediately when you reload sounds.
 
 If you experience any problems with sounds getting stuck or not unloading, you can close the game and delete the .cache folder.
 ## Compatibility
